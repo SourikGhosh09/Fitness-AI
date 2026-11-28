@@ -43,6 +43,13 @@ def test_pain(system):
  assert c.post('/api/v1/sets',headers=h,json=payload(w,pain=True)).json()['paused']
  assert c.post('/api/v1/sets',headers=h,json=payload(w,event_id='another_event_id_2',set_number=2)).status_code==409
  assert c.post('/api/v1/workouts/'+w['id']+'/complete',headers=h).status_code==409
+def test_invalidated_day_is_rebuilt_not_trapped(system):
+ w=workout(system);c,d,h=system
+ p=c.get('/api/v1/profile',headers=h).json();p['minutes']=45;c.put('/api/v1/profile',headers=h,json=p)
+ r=c.post('/api/v1/workouts/today',headers=h)
+ assert r.status_code==200,r.text
+ assert r.json()['id']==w['id']
+ assert r.json()['status']=='planned'
 def test_readiness_pain(system):
  w=workout(system);c,d,h=system;c.post('/api/v1/readiness',headers=h,json={'sleep_hours':8,'energy':4,'soreness':1,'stress':1,'pain':True})
  assert c.post('/api/v1/workouts/today',headers=h).status_code==409
