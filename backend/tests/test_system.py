@@ -84,7 +84,12 @@ def test_completion_xp(system):
   for n in range(1,e['sets']+1):assert c.post('/api/v1/sets',headers=h,json=payload(w,exercise_id=e['exercise_id'],set_number=n,event_id=f'test_set_event_{i}_{n}_long')).status_code==201
  assert c.post(path,headers=h).status_code==200;assert c.post(path,headers=h).json()['duplicate'];assert c.get('/api/v1/progress',headers=h).json()['xp']==200
 def test_substitution(system):
- w=workout(system);c,d,h=system;r=c.post('/api/v1/workouts/'+w['id']+'/substitute',headers=h,json={'exercise_id':w['items'][0]['exercise_id'],'reason':'occupied'})
+ w=workout(system);c,d,h=system;first=w['items'][0]
+ # The first planned exercise varies with the weekday template; guarantee an approved same-pattern alternative regardless of the day.
+ with d.begin() as con:
+  con.execute(insert(db.exercises).values(id='test:alt',name='Fixture alt',source='TEST ONLY',source_commit='test',source_hash='test',data={'equipment':'body weight','target':'test muscle','secondary_muscles':[],'instruction_steps':{'en':['TEST ONLY']}}))
+  con.execute(insert(db.exercise_metadata).values(exercise_id='test:alt',status='approved',reviewer='TEST ONLY',data={'pattern':first['pattern'],'skill':0,'suitability':{'strength':0.8},'fatigue':0.2,'safety_reviewed':True,'progression':'rep'}))
+ r=c.post('/api/v1/workouts/'+w['id']+'/substitute',headers=h,json={'exercise_id':first['exercise_id'],'reason':'occupied'})
  assert r.status_code==200,r.text;assert r.json()['items'][0]['pattern']==w['items'][0]['pattern'];assert r.json()['items'][0]['exercise_id']!=w['items'][0]['exercise_id'];assert r.json()['items'][0]['load_kg'] is None
 def test_uncomfortable_substitution(system):
  w=workout(system);c,d,h=system;r=c.post('/api/v1/workouts/'+w['id']+'/substitute',headers=h,json={'exercise_id':w['items'][0]['exercise_id'],'reason':'uncomfortable'});assert r.json()['status']=='paused'

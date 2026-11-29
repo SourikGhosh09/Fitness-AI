@@ -165,7 +165,7 @@ def test_live_adjustment_is_bounded_and_safety_runs_first(system,monkeypatch):
     monkeypatch.setattr(neural,'predict',lambda *args:10.)
     catalog=[{'id':'test:0','data':{'equipment':'barbell'}}]
     past={'test:0':{'last_load':40,'sessions':[{'rpe':7}]*3}}
-    plan={'items':[{**w['items'][0],'load_kg':40,'reasoning':{}}]}
+    plan={'items':[{'exercise_id':'test:0','name':'Fixture 0','sets':3,'reps':8,'load_kg':40,'rpe':8,'pattern':'squat','reasoning':{}}]}
     with d.begin() as con:
         learning.annotate_plan(con,'unused-test',plan,p,r,past,catalog)
         assert plan['items'][0]['load_kg']==38
@@ -176,7 +176,7 @@ def test_live_adjustment_is_bounded_and_safety_runs_first(system,monkeypatch):
         with pytest.raises(SafetyStop):learning.annotate_plan(con,'unused-test',plan,p,r.model_copy(update={'pain':True}),past,catalog)
         for predicted,session_count in [(3.,3),(10.,1)]:
             monkeypatch.setattr(neural,'predict',lambda *args:predicted)
-            plan={'items':[{**w['items'][0],'load_kg':40,'reasoning':{}}]}
+            plan={'items':[{'exercise_id':'test:0','name':'Fixture 0','sets':3,'reps':8,'load_kg':40,'rpe':8,'pattern':'squat','reasoning':{}}]}
             past['test:0']['sessions']=[{'rpe':7}]*session_count
             learning.annotate_plan(con,'unused-test',plan,p,r,past,catalog)
             assert plan['items'][0]['load_kg']==40
