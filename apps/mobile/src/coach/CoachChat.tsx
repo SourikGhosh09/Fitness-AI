@@ -4,7 +4,8 @@ import * as Network from 'expo-network';
 import DeviceInfo from 'react-native-device-info';
 import * as store from '../storage';
 import {api} from '../api';
-import {CoachAction,SYSTEM_PROMPT,buildState,chooseRoute,describeAction,parseReply,safetyCheck,userTurn,trimHistory,Route} from './coach-core';
+import {CoachAction,SYSTEM_PROMPT,buildState,chooseRoute,describeAction,parseReply,resolveExercise,safetyCheck,userTurn,trimHistory,Route,WorkoutItem} from './coach-core';
+import {ExerciseTutorial} from '../ExerciseTutorial';
 import {executeAction,ExecResult} from './coach-exec';
 import {askCloud,cloudAvailable} from './cloud';
 import {LocalEngine,LocalHandle,LOCAL_MODEL_LABEL} from './LocalEngine';
@@ -88,6 +89,15 @@ export function CoachChat({profile,workout,week,logged,onResult,setStatus}:{prof
  }
  const lastUser=[...msgs].reverse().find(m=>m.role==='user')?.content;
  const items=workout?.items??[];
+ const mentioned=(text:string):WorkoutItem[]=>{
+  const t=' '+text.toLowerCase()+' ';
+  return (items as WorkoutItem[]).filter(i=>i.name&&i.name.length>3&&t.includes(i.name.toLowerCase())).slice(0,3);
+ };
+ const actionTutorial=(a:CoachAction)=>{
+  if(a.type!=='substitute'&&a.type!=='log_set')return null;
+  const it=resolveExercise(a.exercise,items as WorkoutItem[]);
+  return it?<ExerciseTutorial compact exerciseId={it.exercise_id} name={it.name}/>:null;
+ };
  if(!prefsLoaded)return null;
  return <View style={st.wrap}>
   {prefs.local&&<LocalEngine key={epoch} system={SYSTEM_PROMPT} seed={seed} onState={setEngine}/>}
@@ -107,7 +117,8 @@ export function CoachChat({profile,workout,week,logged,onResult,setStatus}:{prof
   {msgs.map(m=><View key={m.id} style={[st.bubble,m.role==='user'?st.user:st.coach]}>
    <Text style={st.t}>{m.content||(busy?'…':'')}</Text>
    {m.role==='assistant'&&!!m.source&&<Text style={st.src}>{SOURCE_LABEL[m.source]}</Text>}
-   {m.action&&m.actionState==='pending'&&<View style={st.act}><Text style={st.t}>{describeAction(m.action,items)}</Text><View style={st.row}><Pressable style={[st.btn,{flex:1}]} onPress={()=>void apply(m)}><Text style={st.bt}>Apply</Text></Pressable><Pressable style={[st.btn,st.sec,{flex:1}]} onPress={()=>patch(m.id,x=>({...x,actionState:'dismissed'}))}><Text style={[st.bt,{color:c.text}]}>Dismiss</Text></Pressable></View></View>}
+   {m.role==='assistant'&&m.source!=='error'&&mentioned(m.content).map(i=><ExerciseTutorial key={i.exercise_id} compact exerciseId={i.exercise_id} name={i.name}/>)}
+   {m.action&&m.actionState==='pending'&&<View style={st.act}><Text style={st.t}>{describeAction(m.action,items)}</Text>{actionTutorial(m.action)}<View style={st.row}><Pressable style={[st.btn,{flex:1}]} onPress={()=>void apply(m)}><Text style={st.bt}>Apply</Text></Pressable><Pressable style={[st.btn,st.sec,{flex:1}]} onPress={()=>patch(m.id,x=>({...x,actionState:'dismissed'}))}><Text style={[st.bt,{color:c.text}]}>Dismiss</Text></Pressable></View></View>}
    {m.actionState==='done'&&<Text style={st.src}>Applied</Text>}
    {m.role==='assistant'&&m.source==='local'&&prefs.cloud&&cloudOk&&m===msgs[msgs.length-1]&&!busy&&lastUser&&<Pressable onPress={()=>void send(lastUser,true)}><Text style={st.link}>Ask cloud instead</Text></Pressable>}
   </View>)}

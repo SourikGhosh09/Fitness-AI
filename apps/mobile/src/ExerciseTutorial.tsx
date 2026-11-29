@@ -16,7 +16,7 @@ type Tutorial = {
   expires_at: number | null;
 };
 
-export function ExerciseTutorial({exerciseId, name, autoStart=false}: {exerciseId:string; name:string; autoStart?:boolean}) {
+export function ExerciseTutorial({exerciseId, name, autoStart=false, compact=false}: {exerciseId:string; name:string; autoStart?:boolean; compact?:boolean}) {
   const [tutorial, setTutorial] = useState<Tutorial|null>(null);
   const [playing, setPlaying] = useState(false);
   const [mediaSource, setMediaSource] = useState<{uri:string;headers:{Authorization:string}}|null>(null);
@@ -68,6 +68,18 @@ export function ExerciseTutorial({exerciseId, name, autoStart=false}: {exerciseI
     if (!tutorial?.source_page) return;
     try {await Linking.openURL(tutorial.source_page);} catch {setMessage('Could not open GitHub. Try again when connected.');}
   }
+  if (compact) return <View style={styles.compactRoot}>
+    {playing && mediaSource && <View style={styles.frame}>
+      <Image source={mediaSource} style={styles.image} contentFit="contain"
+        autoplay cachePolicy="none" transition={0} accessible accessibilityLabel={'Animated demonstration of '+name}
+        onError={() => {setPlaying(false); setMediaSource(null); setMessage('Animation unavailable. Check your connection or sign in again; written steps remain available.');}} />
+    </View>}
+    <Pressable accessibilityRole="button" accessibilityLabel={playing?'Stop tutorial for '+name:'Watch tutorial for '+name}
+      accessibilityState={{disabled:busy}} disabled={busy} onPress={() => void watch()} style={styles.compactButton}>
+      <Text style={styles.compactButtonText}>{busy?'Loading tutorial…':playing?'■ Stop tutorial':'▶ Watch tutorial'}</Text>
+    </Pressable>
+    {message!=='Animation starts only when you choose to play it.'&&<Text accessibilityLiveRegion="polite" style={styles.compactMessage}>{message}</Text>}
+  </View>;
   return <View style={styles.root}>
     <Text style={styles.title}>Movement tutorial</Text>
     {playing && mediaSource && <View style={styles.frame}>
@@ -87,6 +99,10 @@ export function ExerciseTutorial({exerciseId, name, autoStart=false}: {exerciseI
   </View>;
 }
 const styles = StyleSheet.create({
+  compactRoot:{gap:8,alignItems:'flex-start'},
+  compactButton:{minHeight:44,justifyContent:'center',paddingVertical:10,paddingHorizontal:14,borderRadius:8,borderWidth:1,borderColor:'#C8F04A'},
+  compactButtonText:{color:'#C8F04A',fontSize:13,fontWeight:'700',letterSpacing:0.6},
+  compactMessage:{color:'#8B93A3',fontSize:12,lineHeight:17},
   root:{gap:12,backgroundColor:'#14171E',padding:16,borderRadius:4,borderWidth:1,borderColor:'#232834'},
   title:{fontSize:16,fontWeight:'600',color:'#F5F7FA'},
   frame:{alignItems:'center'}, image:{width:180,height:180,backgroundColor:'#ffffff'},
