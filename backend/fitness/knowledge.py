@@ -70,7 +70,8 @@ def answer(message,rows,items=None):
         o=order(items);lines=[o['principle']]+[f"{i+1}. {s['stage']}: {s['instruction']}" for i,s in enumerate(o['steps'])]
         if items:lines.append('Your saved main-work order: '+' → '.join(e['name'] for e in items)+'. This is your existing plan; this answer does not reorder it.')
         lines.append('Sources: '+'; '.join(s['url'] for s in o['sources']))
-        return {'reply':'\n\n'.join(lines),'mode':'sourced_knowledge','knowledge':o}
+        refs=[{'id':e.get('exercise_id'),'name':e.get('name')} for e in (items or []) if e.get('exercise_id') and e.get('name')][:5]
+        return {'reply':'\n\n'.join(lines),'mode':'sourced_knowledge','knowledge':o,'exercise_refs':refs}
     # Longest full exercise name wins over an incidental muscle word.
     exact=sorted([r for r in rows if ' '+ ' '.join(knowledge_model.words(r['name']))+' ' in ' '+text+' '],key=lambda r:len(r['name']),reverse=True)
     if exact:
@@ -79,12 +80,13 @@ def answer(message,rows,items=None):
         if m:reply+=' '+m['function']
         reply+=' Open this exact exercise in Library for the animation and step-by-step instructions. '+e['note']
         if m:reply+='\nSource: '+m['sources'][0]['url']
-        return {'reply':reply,'mode':'sourced_knowledge','knowledge':e}
+        return {'reply':reply,'mode':'sourced_knowledge','knowledge':e,'exercise_refs':[{'id':exact[0]['id'],'name':exact[0]['name']}]}
     for m in sorted(knowledge()['muscles'],key=lambda m:max(map(len,[m['id'],*m['aliases']])),reverse=True):
         if any(' '+alias+' ' in ' '+text+' ' for alias in [m['id'],*m['aliases']]):
             info=muscle(m['id']);examples=[r['name'] for r in rows if r['data'].get('target')==m['id']][:3]
             reply=info['function']
             if examples:reply+=' Catalog examples: '+', '.join(examples)+'. These are reference examples, not a prescribed workout.'
             reply+='\nSource: '+info['sources'][0]['url']
-            return {'reply':reply,'mode':'sourced_knowledge','knowledge':info}
+            refs=[{'id':r['id'],'name':r['name']} for r in rows if r['data'].get('target')==m['id']][:3]
+            return {'reply':reply,'mode':'sourced_knowledge','knowledge':info,'exercise_refs':refs}
     return None

@@ -57,6 +57,12 @@ def test_week_includes_exercise_briefs_for_tutorial_links(system):
  briefs=[b for day in days for b in day.get('exercises',[])]
  assert briefs,'expected exercise briefs on the day with the stored workout'
  assert briefs[0]['id']==w['items'][0]['exercise_id'] and briefs[0]['name']
+def test_coach_returns_exercise_refs(system):
+ w=workout(system);c,d,h=system
+ r=c.post('/api/v1/coach',headers=h,json={'message':'What does fixture 0 target?'})
+ assert r.status_code==200,r.text
+ refs=r.json().get('exercise_refs')
+ assert refs and refs[0]['id']=='test:0' and refs[0]['name']
 def test_readiness_pain(system):
  w=workout(system);c,d,h=system;c.post('/api/v1/readiness',headers=h,json={'sleep_hours':8,'energy':4,'soreness':1,'stress':1,'pain':True})
  assert c.post('/api/v1/workouts/today',headers=h).status_code==409

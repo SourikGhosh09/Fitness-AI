@@ -12,7 +12,7 @@ import {LocalEngine,LocalHandle,LOCAL_MODEL_LABEL} from './LocalEngine';
 
 import {colors as t} from '../theme';
 const c={bg:t.bg,card:t.surface,card2:t.surface2,blue:t.volt,text:t.text,muted:t.muted,line:t.line,success:t.ready,warn:t.moderate};
-type Msg={id:number;role:'user'|'assistant';content:string;source?:Route|'error';action?:CoachAction|null;actionState?:'pending'|'done'|'dismissed'};
+type Msg={id:number;role:'user'|'assistant';content:string;source?:Route|'error';action?:CoachAction|null;actionState?:'pending'|'done'|'dismissed';exercises?:{id:string;name:string}[]};
 type Prefs={local:boolean;cloud:boolean};
 const MODEL_MB=1200;
 const SOURCE_LABEL:Record<string,string>={local:'ON-DEVICE',cloud:'CLOUD',rules:'ENGINE',safety:'SAFETY',error:'ERROR'};
@@ -63,7 +63,7 @@ export function CoachChat({profile,workout,week,logged,onResult,setStatus}:{prof
    if(route==='safety'){push({role:'assistant',content:safetyCheck(t)!,source:'safety'});return;}
    if(route==='rules'){
     const r=await api<any>('/coach','POST',{message:t});
-    push({role:'assistant',content:String(r.reply)+(prefs.local?'':'\n\nTip: turn on the on-device coach below for open conversation.'),source:'rules'});return;
+    push({role:'assistant',content:String(r.reply)+(prefs.local?'':'\n\nTip: turn on the on-device coach below for open conversation.'),source:'rules',exercises:Array.isArray(r.exercise_refs)?r.exercise_refs.filter((x:any)=>x&&x.id&&x.name).slice(0,3):[]});return;
    }
    const id=push({role:'assistant',content:'',source:route});
    let raw='';
@@ -93,6 +93,11 @@ export function CoachChat({profile,workout,week,logged,onResult,setStatus}:{prof
   const t=' '+text.toLowerCase()+' ';
   return (items as WorkoutItem[]).filter(i=>i.name&&i.name.length>3&&t.includes(i.name.toLowerCase())).slice(0,3);
  };
+ const tutorialsFor=(m:Msg):{id:string;name:string}[]=>{
+  const fromPlan=m.role==='assistant'&&m.source!=='error'?mentioned(m.content).map(i=>({id:i.exercise_id,name:i.name})):[];
+  const seen=new Set(fromPlan.map(x=>x.id));
+  return [...fromPlan,...(m.exercises||[]).filter(x=>!seen.has(x.id))].slice(0,3);
+ };
  const actionTutorial=(a:CoachAction)=>{
   if(a.type!=='substitute'&&a.type!=='log_set')return null;
   const it=resolveExercise(a.exercise,items as WorkoutItem[]);
@@ -117,7 +122,7 @@ export function CoachChat({profile,workout,week,logged,onResult,setStatus}:{prof
   {msgs.map(m=><View key={m.id} style={[st.bubble,m.role==='user'?st.user:st.coach]}>
    <Text style={st.t}>{m.content||(busy?'…':'')}</Text>
    {m.role==='assistant'&&!!m.source&&<Text style={st.src}>{SOURCE_LABEL[m.source]}</Text>}
-   {m.role==='assistant'&&m.source!=='error'&&mentioned(m.content).map(i=><ExerciseTutorial key={i.exercise_id} compact exerciseId={i.exercise_id} name={i.name}/>)}
+   {tutorialsFor(m).map(x=><ExerciseTutorial key={x.id} compact exerciseId={x.id} name={x.name}/>)}
    {m.action&&m.actionState==='pending'&&<View style={st.act}><Text style={st.t}>{describeAction(m.action,items)}</Text>{actionTutorial(m.action)}<View style={st.row}><Pressable style={[st.btn,{flex:1}]} onPress={()=>void apply(m)}><Text style={st.bt}>Apply</Text></Pressable><Pressable style={[st.btn,st.sec,{flex:1}]} onPress={()=>patch(m.id,x=>({...x,actionState:'dismissed'}))}><Text style={[st.bt,{color:c.text}]}>Dismiss</Text></Pressable></View></View>}
    {m.actionState==='done'&&<Text style={st.src}>Applied</Text>}
    {m.role==='assistant'&&m.source==='local'&&prefs.cloud&&cloudOk&&m===msgs[msgs.length-1]&&!busy&&lastUser&&<Pressable onPress={()=>void send(lastUser,true)}><Text style={st.link}>Ask cloud instead</Text></Pressable>}
