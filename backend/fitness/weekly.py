@@ -99,6 +99,9 @@ def build_week(profile, history: dict, workouts: list[dict] | None, anchor_day: 
             fallback=scheduled.index(d)
             if fallback<len(templates):completed_slots.add(fallback)
 
+    def briefs(row):
+        items=(((row or {}).get('plan') or {}).get('items') or [])[:10]
+        return [{'id':i.get('exercise_id'),'name':i.get('name')} for i in items if i.get('exercise_id') and i.get('name')]
     unfinished=[i for i in range(len(templates)) if i not in completed_slots]
     has_any_history=bool(workouts) or any(item.get('sessions') for item in history.values())
     first_week_untracked=not has_any_history
@@ -111,7 +114,7 @@ def build_week(profile, history: dict, workouts: list[dict] | None, anchor_day: 
         base_index=scheduled.index(d);base_template=templates[min(base_index,len(templates)-1)]
         if row and row.get('status')=='completed':
             stored=(row.get('plan') or {}).get('session_template') or base_template
-            days.append({'date':iso,'weekday':WEEKDAYS[d.weekday()],'scheduled':True,'status':'completed','title':stored.get('title',base_template['title']),'focus':stored.get('focus',base_template['focus']),'template':stored,'workout_id':row.get('id')})
+            days.append({'date':iso,'weekday':WEEKDAYS[d.weekday()],'scheduled':True,'status':'completed','title':stored.get('title',base_template['title']),'focus':stored.get('focus',base_template['focus']),'template':stored,'workout_id':row.get('id'),'exercises':briefs(row)})
             continue
         if d<today:
             if first_week_untracked:
@@ -130,7 +133,7 @@ def build_week(profile, history: dict, workouts: list[dict] | None, anchor_day: 
         if row and row.get('status')=='planned':status='planned' if d==today else 'upcoming_planned'
         elif row and row.get('status') in {'paused','invalidated'}:status=row.get('status')
         carryover=slot!=base_template['slot']
-        days.append({'date':iso,'weekday':WEEKDAYS[d.weekday()],'scheduled':True,'status':status,'title':template['title'],'focus':template['focus'],'template':template,'workout_id':row.get('id') if row else None,'carryover':carryover,
+        days.append({'date':iso,'weekday':WEEKDAYS[d.weekday()],'scheduled':True,'status':status,'title':template['title'],'focus':template['focus'],'template':template,'workout_id':row.get('id') if row else None,'exercises':briefs(row),'carryover':carryover,
                      'reason':'Earlier unfinished session carried forward to preserve sequence.' if carryover else 'Scheduled sequence slot for this training day.'})
 
     still_unfinished=[] if first_week_untracked else [templates[i] for i in unfinished if i not in assigned_future]
