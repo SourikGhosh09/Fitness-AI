@@ -178,10 +178,12 @@ def create_app(database=None):
                 c.execute(select(db.users.c.id).where(db.users.c.id==u).with_for_update())
                 old=c.execute(select(db.workouts).where(db.workouts.c.user_id==u,db.workouts.c.day==day)).mappings().first()
                 if old:
-                    if old['status'] in ('paused','invalidated'):raise HTTPException(409,'Plan paused or outdated. Review restrictions and create a reviewed replacement plan.')
-                    if old['status']=='planned' and engine.readiness_score(r)<old['plan'].get('readiness',0)-15:
-                        raise HTTPException(409,'Readiness has dropped. Pause and review this saved plan before training.')
-                    return {'id':old['id'],'status':old['status'],**old['plan']}
+                    if old['status']=='paused':raise HTTPException(409,'Plan paused or outdated. Review restrictions and create a reviewed replacement plan.')
+                    if old['status']!='invalidated':
+                        if old['status']=='planned' and engine.readiness_score(r)<old['plan'].get('readiness',0)-15:
+                            raise HTTPException(409,'Readiness has dropped. Pause and review this saved plan before training.')
+                        return {'id':old['id'],'status':old['status'],**old['plan']}
+                    # Invalidated (e.g. after a schedule change): rebuild below instead of trapping the day.
                 past=history(c,u);recent=recent_workouts(c,u)
                 week_plan=weekly.build_week(p,past,recent,day)
                 day_context=next((d for d in week_plan['days'] if d['date']==day),None)
@@ -193,7 +195,10 @@ def create_app(database=None):
                     plan['programming']['weekly_policy']=weekly.VERSION
                     learning.annotate_plan(c,u,plan,p,r,past,catalog(c))
                 plan['schedule_context']=day_context
-                w=db.uid();c.execute(insert(db.workouts).values(id=w,user_id=u,day=day,status='planned',plan=plan))
+                if old and old['status']=='invalidated':
+                    w=old['id'];c.execute(update(db.workouts).where(db.workouts.c.id==w).values(status='planned',plan=plan))
+                else:
+                    w=db.uid();c.execute(insert(db.workouts).values(id=w,user_id=u,day=day,status='planned',plan=plan))
                 c.execute(insert(db.decisions).values(user_id=u,workout_id=w,engine_version=engine.VERSION,data=plan))
                 return {'id':w,'status':'planned',**plan}
         except engine.SafetyStop as e:raise HTTPException(409,str(e))
