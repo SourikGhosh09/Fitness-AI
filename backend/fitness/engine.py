@@ -122,13 +122,33 @@ def weekly_set_cap(profile):
     return 18
 
 
+EQUIPMENT_ALIASES={
+ 'bodyweight':'body weight','body-weight':'body weight','no equipment':'body weight',
+ 'barbells':'barbell','dumbbells':'dumbbell','dumbell':'dumbbell','dumbells':'dumbbell',
+ 'kettle bell':'kettlebell','kettlebells':'kettlebell','kettle bells':'kettlebell',
+ 'smith':'smith machine','cables':'cable','cable machine':'cable','cable mechine':'cable','cable station':'cable','pulley':'cable',
+ 'leg press':'sled machine','leg press machine':'sled machine','hack squat machine':'sled machine',
+ 'machine':'leverage machine','machines':'leverage machine','chest fly machine':'leverage machine','delt fly machine':'leverage machine','pec deck':'leverage machine','leg curl machine':'leverage machine','leg curls machine':'leverage machine','lat machine':'cable',
+ 'hex bar':'trap bar','trapbar':'trap bar','bands':'band','resistance band':'band','resistance bands':'band','bands and tubes':'band',
+}
+ALL_EQUIPMENT={'all equipment','everything','full gym','any'}
+
+def normalize_equipment(value):
+    v=' '.join(str(value).strip().lower().split())
+    return EQUIPMENT_ALIASES.get(v,v)
+
+def equipment_set(profile):
+    vals=[normalize_equipment(v) for v in profile.equipment]
+    if any(v in ALL_EQUIPMENT for v in vals):return None
+    return set(vals)
+
 def rank(profile,ready,candidates,pattern,history=None):
-    safety(profile,ready);out=[];history=history or {}
+    safety(profile,ready);out=[];history=history or {};equipment=equipment_set(profile)
     for e in candidates:
         m=e['metadata']; d=e['data']
         if e['review_status']!='approved' or m.get('pattern')!=pattern: continue
         if pattern in profile.blocked_patterns or e['id'] in profile.disliked: continue
-        if d['equipment'] not in profile.equipment or m.get('skill',99)>profile.experience: continue
+        if (equipment is not None and normalize_equipment(d['equipment']) not in equipment) or m.get('skill',99)>profile.experience: continue
         if not m.get('safety_reviewed',False): continue
         goal=sum(profile.goals.get(k,0)/100*v for k,v in m.get('suitability',{}).items())
         response=history.get(e['id'],{}).get('adherence',0.5)
