@@ -83,3 +83,23 @@ def test_reduced_readiness_blocks_progression_and_scales_session():
     assert item['adjustment']['action'] in {'hold_for_readiness','deload'}
     assert item['sets']<=2
     assert item['load_kg']<=47.5
+
+
+def test_equipment_matching_is_case_and_alias_insensitive():
+    from fitness import engine
+    # Profile equipment as users actually enter it (display names, typos, plurals).
+    p=profile(equipment=['Barbell','Cable Mechine','bodyweight','all equipment'])
+    out=engine.rank(p,ready(),[candidate()],'squat')
+    assert out and out[0]['id']=='squat'
+
+
+def test_equipment_alias_maps_display_names_to_catalog_strings():
+    from fitness import engine
+    c=dict(candidate());c['data']={**c['data'],'equipment':'cable'}
+    for given in (['Cable Mechine'],['cable machine'],['Cables']):
+        assert engine.rank(profile(equipment=given),ready(),[c],'squat'),given
+    # bodyweight alias reaches the canonical 'body weight' catalog string
+    c2=dict(candidate());c2['data']={**c2['data'],'equipment':'body weight'}
+    assert engine.rank(profile(equipment=['bodyweight']),ready(),[c2],'squat')
+    # unrelated equipment still excluded
+    assert not engine.rank(profile(equipment=['dumbbell']),ready(),[c],'squat')
